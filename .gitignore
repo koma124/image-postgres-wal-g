@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+*.log
+pgdata/
+postgres-data/
+postgres-restore/

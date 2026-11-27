@@ -1,0 +1,12 @@
+.git
+.github
+.aws
+.env
+.env.*
+.env.example
+docs/
+README.md
+CONTRIBUTING.md
+compose.yaml
+.gitignore
+*.log

@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres-wal-g:local
+    build:
+      context: .
+      args:
+        POSTGRES_VERSION: ${POSTGRES_VERSION:-16-bookworm}
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
+      AWS_REGION: ${AWS_REGION:-ap-northeast-1}
+      WALG_RESTORE_ON_START: ${WALG_RESTORE_ON_START:-false}
+      WALG_BACKUP_ENABLED: ${WALG_BACKUP_ENABLED:-false}
+      WALG_BACKUP_CRON_SCHEDULE: ${WALG_BACKUP_CRON_SCHEDULE:-0 5 * * *}
+      WALG_BACKUP_RETAIN_COUNT: ${WALG_BACKUP_RETAIN_COUNT:-2}
+      WALG_RESTORE_BACKUP_NAME: ${WALG_RESTORE_BACKUP_NAME:-LATEST}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:${POSTGRES_DATA_PATH:-/var/lib/postgresql/data}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  postgres-data:
