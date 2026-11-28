@@ -3,7 +3,7 @@
 ARG POSTGRES_VERSION=latest
 ARG WALG_VERSION=3.0.0
 
-FROM golang:1.20-bookworm AS wal-g-builder
+FROM golang:1.27-bookworm AS wal-g-builder
 ARG WALG_VERSION
 
 RUN apt-get update \
