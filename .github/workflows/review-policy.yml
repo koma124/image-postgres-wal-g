@@ -1,0 +1,66 @@
+name: Review policy
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+  pull_request_review:
+    types:
+      - submitted
+      - dismissed
+
+permissions:
+  pull-requests: read
+
+jobs:
+  required-review:
+    name: Review approval by koma124
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check author and latest review
+        env:
+          API_TOKEN: ${{ github.token }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+          REQUIRED_REVIEWER: koma124
+        run: |
+          set -euo pipefail
+
+          if [[ ! "${PULL_REQUEST_NUMBER}" =~ ^[0-9]+$ ]]; then
+            echo "Could not determine the pull request number."
+            exit 1
+          fi
+
+          api_url="https://api.github.com/repos/${REPOSITORY}/pulls/${PULL_REQUEST_NUMBER}"
+          headers=(
+            -H "Accept: application/vnd.github+json"
+            -H "Authorization: Bearer ${API_TOKEN}"
+            -H "X-GitHub-Api-Version: 2022-11-28"
+          )
+
+          pull_request="$(curl --fail --silent --show-error "${headers[@]}" "${api_url}")"
+          author="$(jq -er '.user.login' <<<"${pull_request}")"
+
+          if [[ "${author}" == "${REQUIRED_REVIEWER}" ]]; then
+            echo "This pull request was opened by ${REQUIRED_REVIEWER}; a separate review is not required."
+            exit 0
+          fi
+
+          head_sha="$(jq -er '.head.sha' <<<"${pull_request}")"
+          reviews="$(curl --fail --silent --show-error "${headers[@]}" "${api_url}/reviews?per_page=100")"
+
+          if jq -e --arg reviewer "${REQUIRED_REVIEWER}" --arg head_sha "${head_sha}" '
+            [.[] | select(.user.login == $reviewer)]
+            | last
+            | select(.state == "APPROVED" and .commit_id == $head_sha)
+          ' >/dev/null <<<"${reviews}"; then
+            echo "Latest changes were approved by ${REQUIRED_REVIEWER}."
+          else
+            echo "This pull request needs an approval from ${REQUIRED_REVIEWER} for its current revision."
+            exit 1
+          fi
