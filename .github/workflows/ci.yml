@@ -7,25 +7,89 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: "17 8 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  postgres-versions:
+    name: Determine supported PostgreSQL versions
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Select the latest three supported PostgreSQL majors
+        id: select
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import re
+          from html.parser import HTMLParser
+          from urllib.request import Request, urlopen
+
+          class ReleaseTable(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.rows = []
+                  self.row = None
+                  self.cell = None
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "tr":
+                      self.row = []
+                  elif tag in ("th", "td") and self.row is not None:
+                      self.cell = []
+
+              def handle_data(self, data):
+                  if self.cell is not None:
+                      self.cell.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag in ("th", "td") and self.cell is not None and self.row is not None:
+                      self.row.append(" ".join("".join(self.cell).split()))
+                      self.cell = None
+                  elif tag == "tr" and self.row is not None:
+                      self.rows.append(self.row)
+                      self.row = None
+
+          request = Request(
+              "https://www.postgresql.org/support/versioning/",
+              headers={"User-Agent": "image-postgres-wal-g-ci"},
+          )
+          with urlopen(request, timeout=30) as response:
+              page = response.read().decode("utf-8")
+
+          table = ReleaseTable()
+          table.feed(page)
+          supported = []
+          for row in table.rows:
+              if len(row) >= 3 and re.fullmatch(r"\d+", row[0]) and row[2].lower() == "yes":
+                  supported.append(int(row[0]))
+
+          majors = sorted(set(supported), reverse=True)[:3]
+          if len(majors) != 3:
+              raise SystemExit(f"Expected three supported PostgreSQL majors, found: {majors}")
+
+          include = [
+              {
+                  "postgres-version": f"{major}-bookworm",
+                  "postgres-data-path": "/var/lib/postgresql" if major >= 18 else "/var/lib/postgresql/data",
+              }
+              for major in majors
+          ]
+          print("matrix=" + json.dumps({"include": include}, separators=(",", ":")))
+          PY
+
   image:
     name: PostgreSQL ${{ matrix.postgres-version }}
+    needs: postgres-versions
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - postgres-version: 16-bookworm
-            postgres-data-path: /var/lib/postgresql/data
-          - postgres-version: 17-bookworm
-            postgres-data-path: /var/lib/postgresql/data
-          - postgres-version: 18-bookworm
-            postgres-data-path: /var/lib/postgresql
+      matrix: ${{ fromJSON(needs.postgres-versions.outputs.matrix) }}
     env:
       POSTGRES_VERSION: ${{ matrix.postgres-version }}
       POSTGRES_DATA_PATH: ${{ matrix.postgres-data-path }}
@@ -59,3 +123,21 @@ jobs:
       - name: Stop services and remove test volume
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+  ci-result:
+    name: CI result
+    if: always()
+    needs:
+      - postgres-versions
+      - image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require version discovery and every image job to pass
+        env:
+          VERSIONS_RESULT: ${{ needs.postgres-versions.result }}
+          IMAGE_RESULT: ${{ needs.image.result }}
+        run: |
+          if [[ "$VERSIONS_RESULT" != "success" || "$IMAGE_RESULT" != "success" ]]; then
+            echo "PostgreSQL version discovery or an image job did not succeed."
+            exit 1
+          fi
