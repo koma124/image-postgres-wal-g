@@ -9,10 +9,10 @@ PostgreSQL公式イメージにWAL-Gを組み込み、S3などのリモートス
 ## ビルド
 
 ```sh
-docker build --build-arg POSTGRES_VERSION=16-bookworm -t postgres-wal-g:local .
+docker build --build-arg POSTGRES_VERSION=latest -t postgres-wal-g:local .
 ```
 
-`POSTGRES_VERSION` の既定値は `latest` です。本番では検証済みのPostgreSQLタグを指定してください。ビルド引数とランタイム設定は[設定ガイド](docs/configuration.md)に記載しています。
+Dockerfile とローカル Compose の `POSTGRES_VERSION` の既定値は `latest` です。本番では検証済みのPostgreSQLタグを指定してください。ビルド引数とランタイム設定は[設定ガイド](docs/configuration.md)に記載しています。
 
 ## ローカル起動
 
@@ -23,6 +23,16 @@ docker compose up --build -d
 ```
 
 サンプルは安全のため、自動復元とバックアップを無効にしています。リモートストレージを設定して本番相当の動作にする方法は設定ガイドを参照してください。
+
+既存のデータボリュームを使う場合は、現在の PostgreSQL メジャーバージョンとマウント先を `.env` に指定してください。`latest` への切り替えでメジャーが変わる場合は、先にデータ移行が必要です。
+
+## GHCR の公開イメージ
+
+```sh
+docker pull ghcr.io/koma124/image-postgres-wal-g:latest
+```
+
+`main` への push で CI が成功すると、対象メジャーの番号を付けたタグ（例 `:19`）を公開します。`latest` はその実行で検証した最新メジャーを指します。
 
 ## ドキュメント
 

@@ -13,7 +13,7 @@
 
 ```sh
 docker build \
-  --build-arg POSTGRES_VERSION=16-bookworm \
+  --build-arg POSTGRES_VERSION=latest \
   --build-arg WALG_VERSION=3.0.0 \
   -t postgres-wal-g:local .
 ```
@@ -22,7 +22,7 @@ WAL-Gは指定タグのソースからビルドします。GPL-3.0-or-laterの�
 
 `latest` は再ビルド時に別のPostgreSQLメジャーバージョンへ移る可能性があります。実運用では検証したタグを指定し、PostgreSQLとWAL-Gの組み合わせを記録してください。Dockerの[ビルドベストプラクティス](https://docs.docker.com/build/building/best-practices/)もベースイメージのバージョン固定を推奨しています。
 
-CIはPostgreSQL 16/17/18のDockerfileチェックと新規クラスタの起動確認を行います。S3を使うバックアップ・復旧の結合テストや、他のPostgreSQL/WAL-G/CPUアーキテクチャの組み合わせは確認していません。
+CIはPostgreSQL公式のサポート一覧から最新の3メジャーを選び、`postgres:<major>` でDockerfileチェックと新規クラスタの起動確認を行います。S3を使うバックアップ・復旧の結合テストや、他のPostgreSQL/WAL-G/CPUアーキテクチャの組み合わせは確認していません。
 
 ## コンテナ環境変数
 
@@ -37,7 +37,7 @@ CIはPostgreSQL 16/17/18のDockerfileチェックと新規クラスタの起動�
 | `PGDATA` | ベースイメージ依存 | PostgreSQLデータディレクトリ |
 | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | libpq既定またはイメージ設定 | WAL-GからPostgreSQLへ接続する場合の接続設定 |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | 公式イメージの既定値 | PostgreSQL公式entrypointが新規クラスタを初期化するときの設定 |
-| `POSTGRES_DATA_PATH` | `/var/lib/postgresql/data` | `compose.yaml` がデータボリュームをマウントするパス。これはCompose用変数であり、イメージ環境変数ではない |
+| `POSTGRES_DATA_PATH` | `/var/lib/postgresql` | `compose.yaml` がデータボリュームをマウントするパス。これはCompose用変数であり、イメージ環境変数ではない |
 
 WAL-Gのストレージ設定もコンテナ環境変数として渡します。S3では一般に `WALG_S3_PREFIX`、`AWS_REGION` と、実行環境に応じたAWS認証情報を指定します。認証情報をDockerfileの `ARG` や `ENV` に埋め込まず、実行環境のsecret機能を利用してください。ローカルComposeでは `.env` を使えますが、実認証情報を含む `.env` はコミットしないでください。
 
@@ -67,4 +67,4 @@ docker compose up --build -d
 
 S3利用時は `.env` または実行環境のsecret設定に `WALG_S3_PREFIX`、`AWS_REGION` と認証設定を用意し、`WALG_RESTORE_ON_START` と `WALG_BACKUP_ENABLED` を用途に合わせて有効にしてください。
 
-Compose例の既定データマウントはPostgreSQL 16/17向けです。PostgreSQL 18の公式イメージはデータマウント先が `/var/lib/postgresql` に変わるため、18を使う場合は `.env` の `POSTGRES_DATA_PATH=/var/lib/postgresql` に変更してください。バージョン別の `PGDATA` とvolume mount先は、使用するタグの公式ドキュメントも確認してください。
+Compose 例では `POSTGRES_VERSION=latest` と `POSTGRES_DATA_PATH=/var/lib/postgresql` を使います。PostgreSQL 17 以前を使う場合は、`.env` で対象の `POSTGRES_VERSION` と `POSTGRES_DATA_PATH=/var/lib/postgresql/data` をセットで指定してください。既存ボリュームを再利用する場合は、利用中のメジャーとマウント先を維持してください。メジャーが変わる場合は先にデータ移行が必要です。
