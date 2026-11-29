@@ -12,7 +12,6 @@ on:
   pull_request_review:
     types:
       - submitted
-      - dismissed
 
 permissions:
   pull-requests: read
@@ -20,6 +19,12 @@ permissions:
 jobs:
   required-review:
     name: Review approval by koma124
+    if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.user.login == 'koma124') ||
+      (github.event_name == 'pull_request_review' &&
+       github.event.review.state == 'approved' &&
+       github.event.review.user.login == 'koma124')
     runs-on: ubuntu-latest
     steps:
       - name: Check author and latest review
