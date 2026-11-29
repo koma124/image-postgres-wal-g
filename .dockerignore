@@ -6,7 +6,6 @@
 .env.example
 docs/
 README.md
-CONTRIBUTING.md
 compose.yaml
 .gitignore
 *.log

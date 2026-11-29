@@ -31,8 +31,8 @@ docker compose up --build -d
 | [構成と処理の流れ](docs/architecture.md) | 各スクリプトの役割、`PGDATA`、`recovery.signal`、シェルを使う設計の説明 |
 | [設定ガイド](docs/configuration.md) | ビルド引数、環境変数、起動モード、Compose例 |
 | [バックアップと復旧の運用](docs/backup-and-recovery.md) | 自動・手動バックアップ、復旧手順、失敗時の挙動、永続ボリュームの扱い |
-| [貢献ガイド](CONTRIBUTING.md) | 変更時に守る点とビルド手順 |
-| [セキュリティポリシー](SECURITY.md) | 脆弱性報告窓口と対象バージョン |
+| [貢献ガイド](.github/CONTRIBUTING.md) | 変更時に守る点とビルド手順 |
+| [セキュリティポリシー](.github/SECURITY.md) | 脆弱性報告窓口と対象バージョン |
 | [第三者ライセンス表示](THIRD_PARTY_NOTICES.md) | PostgreSQL、WAL-G、ベースイメージのライセンス情報 |
 
 このリポジトリで作成したファイルはApache-2.0で提供します（Copyright 2026 koma）。コンテナに含まれる第三者ソフトウェアにはそれぞれのライセンスが適用されます。詳細は [`LICENSE`](LICENSE) と第三者ライセンス表示を確認してください。
@@ -41,6 +41,8 @@ docker compose up --build -d
 
 ```text
 .
+├── .github/CONTRIBUTING.md
+├── .github/SECURITY.md
 ├── .github/workflows/ci.yml
 ├── .dockerignore
 ├── .env.example
@@ -48,8 +50,6 @@ docker compose up --build -d
 ├── compose.yaml
 ├── Dockerfile
 ├── README.md
-├── CONTRIBUTING.md
-├── SECURITY.md
 ├── LICENSE
 ├── THIRD_PARTY_NOTICES.md
 ├── scripts/                 # backup, restore, init, startup scripts
