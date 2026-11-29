@@ -5,7 +5,7 @@
 ## ローカルビルド
 
 ```sh
-docker build --build-arg POSTGRES_VERSION=16-bookworm -t postgres-wal-g:local .
+docker build --build-arg POSTGRES_VERSION=latest -t postgres-wal-g:local .
 ```
 
 PostgreSQLまたはWAL-Gのバージョンを変更した場合は、対象の組み合わせを明記してください。本番タグは可変の `latest` ではなく、確認済みのメジャー/ディストリビューションタグを指定してください。
