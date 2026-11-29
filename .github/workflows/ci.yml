@@ -161,7 +161,7 @@ jobs:
             tags+=(--tag "${IMAGE_NAME}:latest")
           fi
 
-          docker buildx build             --push             --build-arg "POSTGRES_VERSION=${POSTGRES_VERSION}"             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"             "${tags[@]}"             .
+          docker buildx build --push --build-arg "POSTGRES_VERSION=${POSTGRES_VERSION}" --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" "${tags[@]}" .
 
   ci-result:
     name: CI result
