@@ -75,7 +75,7 @@ jobs:
 
           include = [
               {
-                  "postgres-version": f"{major}-bookworm",
+                  "postgres-version": str(major),
                   "postgres-data-path": "/var/lib/postgresql" if major >= 18 else "/var/lib/postgresql/data",
                   "is-latest": index == 0,
               }
@@ -156,7 +156,7 @@ jobs:
       - name: Build and publish image
         run: |
           postgres_major="${POSTGRES_VERSION%%-*}"
-          tags=(--tag "${IMAGE_NAME}:pg${postgres_major}-bookworm")
+          tags=(--tag "${IMAGE_NAME}:${postgres_major}")
           if [[ "$IS_LATEST" == "true" ]]; then
             tags+=(--tag "${IMAGE_NAME}:latest")
           fi
