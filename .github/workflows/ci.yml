@@ -23,10 +23,10 @@ jobs:
     name: Determine supported PostgreSQL versions
     runs-on: ubuntu-latest
     outputs:
-      matrix: ${{ steps.select.outputs.matrix }}
+      publish-matrix: ${{ steps.select.outputs.publish-matrix }}
       test-matrix: ${{ steps.select.outputs.test-matrix }}
     steps:
-      - name: Select the latest three supported PostgreSQL majors
+      - name: Select PostgreSQL versions for testing and publication
         id: select
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
@@ -74,26 +74,30 @@ jobs:
               if len(row) >= 3 and re.fullmatch(r"\d+", row[0]) and row[2].lower() == "yes":
                   supported.append(int(row[0]))
 
-          majors = sorted(set(supported), reverse=True)[:3]
-          if len(majors) != 3:
-              raise SystemExit(f"Expected three supported PostgreSQL majors, found: {majors}")
+          test_majors = sorted(set(supported), reverse=True)[:3]
+          if len(test_majors) != 3:
+              raise SystemExit(f"Expected three supported PostgreSQL majors, found: {test_majors}")
 
-          include = [
-              {
-                  "postgres-version": str(major),
-                  "postgres-data-path": "/var/lib/postgresql" if major >= 18 else "/var/lib/postgresql/data",
-                  "is-latest": index == 0,
-              }
-              for index, major in enumerate(majors)
+          first_publish_major = 15
+          latest = test_majors[0]
+          publish = [
+              {"postgres-version": str(major), "is-latest": major == latest}
+              for major in range(latest, first_publish_major - 1, -1)
           ]
-          print("matrix=" + json.dumps({"include": include}, separators=(",", ":")))
+          print("publish-matrix=" + json.dumps({"include": publish}, separators=(",", ":")))
+
           runners = {
               "amd64": "ubuntu-24.04",
               "arm64": "ubuntu-24.04-arm",
           }
           tests = [
-              {**version, "arch": arch, "runner": runner}
-              for version in include
+              {
+                  "postgres-version": str(major),
+                  "postgres-data-path": "/var/lib/postgresql" if major >= 18 else "/var/lib/postgresql/data",
+                  "arch": arch,
+                  "runner": runner,
+              }
+              for major in test_majors
               for arch, runner in runners.items()
           ]
           print("test-matrix=" + json.dumps({"include": tests}, separators=(",", ":")))
@@ -159,7 +163,7 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.postgres-versions.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.postgres-versions.outputs.publish-matrix) }}
     env:
       IMAGE_NAME: ghcr.io/${{ github.repository }}
       POSTGRES_VERSION: ${{ matrix.postgres-version }}
