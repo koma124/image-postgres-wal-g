@@ -1,17 +1,33 @@
-# syntax=docker/dockerfile:1
-
 ARG POSTGRES_VERSION=latest
-ARG WALG_VERSION=3.0.0
+ARG WALG_VERSION=3.0.9
 
-FROM golang:1.27-bookworm AS wal-g-builder
+FROM ubuntu:24.04 AS ubuntu-base
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Buildx builds WAL-G for the target platform.
+FROM ubuntu-base AS wal-g-builder
+ARG TARGETARCH
 ARG WALG_VERSION
+ENV PATH="/usr/local/go/bin:${PATH}" \
+    GOTOOLCHAIN=local
 
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y \
-        ca-certificates \
-        git \
-        make \
+    && apt-get install --no-install-recommends -y gcc git libc6-dev make \
     && rm -rf /var/lib/apt/lists/*
+
+RUN set -eu; \
+    go_version=1.27.4; \
+    case "$TARGETARCH" in \
+        amd64) checksum=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840 ;; \
+        arm64) checksum=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92 ;; \
+        *) echo "Unsupported Go architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 3 -o /tmp/go.tar.gz "https://go.dev/dl/go${go_version}.linux-${TARGETARCH}.tar.gz"; \
+    printf '%s  %s\n' "$checksum" /tmp/go.tar.gz | sha256sum -c -; \
+    tar -xzf /tmp/go.tar.gz -C /usr/local; \
+    rm /tmp/go.tar.gz
 
 RUN git clone --depth 1 --recurse-submodules --branch "v${WALG_VERSION}" \
         https://github.com/wal-g/wal-g.git /src/wal-g
@@ -23,8 +39,6 @@ RUN env -u USE_LZO make deps \
     && env -u USE_LZO make pg_build
 
 FROM postgres:${POSTGRES_VERSION}
-
-ARG WALG_VERSION
 
 ENV PGPORT=5432 \
     PGHOST=/var/run/postgresql \

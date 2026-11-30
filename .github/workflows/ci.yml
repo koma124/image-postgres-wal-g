@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
+      test-matrix: ${{ steps.select.outputs.test-matrix }}
     steps:
       - name: Select the latest three supported PostgreSQL majors
         id: select
@@ -86,30 +87,44 @@ jobs:
               for index, major in enumerate(majors)
           ]
           print("matrix=" + json.dumps({"include": include}, separators=(",", ":")))
+          runners = {
+              "amd64": "ubuntu-24.04",
+              "arm64": "ubuntu-24.04-arm",
+          }
+          tests = [
+              {**version, "arch": arch, "runner": runner}
+              for version in include
+              for arch, runner in runners.items()
+          ]
+          print("test-matrix=" + json.dumps({"include": tests}, separators=(",", ":")))
           PY
 
   image:
-    name: PostgreSQL ${{ matrix.postgres-version }}
+    name: PostgreSQL ${{ matrix.postgres-version }} (linux/${{ matrix.arch }})
     needs: postgres-versions
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.postgres-versions.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.postgres-versions.outputs.test-matrix) }}
     env:
       POSTGRES_VERSION: ${{ matrix.postgres-version }}
       POSTGRES_DATA_PATH: ${{ matrix.postgres-data-path }}
+      DOCKER_DEFAULT_PLATFORM: linux/${{ matrix.arch }}
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Prepare local Compose settings
         run: cp .env.example .env
 
       - name: Check Dockerfile
-        run: docker buildx build --check --build-arg POSTGRES_VERSION="${POSTGRES_VERSION}" .
+        run: docker buildx build --check --platform "$DOCKER_DEFAULT_PLATFORM" --build-arg POSTGRES_VERSION="${POSTGRES_VERSION}" .
 
       - name: Build and start PostgreSQL
         run: docker compose up --build --detach
@@ -117,13 +132,16 @@ jobs:
       - name: Wait for PostgreSQL
         run: |
           for attempt in {1..60}; do
-            if docker compose exec --no-TTY postgres pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+            if docker compose exec --no-TTY postgres pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1; then
               exit 0
             fi
             sleep 2
           done
           docker compose logs postgres
           exit 1
+
+      - name: Run WAL-G inside the image
+        run: docker compose exec --no-TTY postgres wal-g --version
 
       - name: Stop services and remove test volume
         if: always()
@@ -146,26 +164,50 @@ jobs:
       IMAGE_NAME: ghcr.io/${{ github.repository }}
       POSTGRES_VERSION: ${{ matrix.postgres-version }}
       IS_LATEST: ${{ matrix.is-latest }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
       - name: Build and publish image
         run: |
-          postgres_major="${POSTGRES_VERSION%%-*}"
-          tags=(--tag "${IMAGE_NAME}:${postgres_major}")
+          image_name="$(printf '%s' "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
+          image_refs=("${image_name}:${POSTGRES_VERSION}")
           if [[ "$IS_LATEST" == "true" ]]; then
-            tags+=(--tag "${IMAGE_NAME}:latest")
+            image_refs+=("${image_name}:latest")
           fi
 
-          docker buildx build --push --build-arg "POSTGRES_VERSION=${POSTGRES_VERSION}" --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" "${tags[@]}" .
+          tags=()
+          for image_ref in "${image_refs[@]}"; do
+            tags+=(--tag "$image_ref")
+          done
+
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --build-arg "POSTGRES_VERSION=${POSTGRES_VERSION}" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            "${tags[@]}" .
+
+          for image_ref in "${image_refs[@]}"; do
+            docker buildx imagetools inspect --raw "$image_ref" | jq -e '
+              [.manifests[].platform | select(.os == "linux") | .architecture]
+              | sort == ["amd64", "arm64"]
+            '
+          done
 
   ci-result:
     name: CI result

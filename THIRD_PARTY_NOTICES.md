@@ -69,12 +69,11 @@ SOFTWARE.
 ## WAL-G
 
 WAL-G is built from the [`wal-g/wal-g`](https://github.com/wal-g/wal-g)
-`v3.0.0` source tag. Its main project license is Apache-2.0; a copy is included
+`v3.0.9` source tag. Its main project license is Apache-2.0; a copy is included
 in [`LICENSE`](LICENSE), and the source project's license file is included in
 the image as `WAL-G-LICENSE.md`.
 
-WAL-G documents its optional LZO decompressor as GPL-3.0-or-later. The upstream
-v3.0.0 release workflow enables LZO for its prebuilt binaries, so this Dockerfile
+WAL-G documents its optional LZO decompressor as GPL-3.0-or-later. This Dockerfile
 builds WAL-G from source without setting `USE_LZO`. The LZO-only feature is not
 included in this image. The GPL license text is therefore not included as an
 applicable component license.

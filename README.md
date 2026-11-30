@@ -32,7 +32,9 @@ docker compose up --build -d
 docker pull ghcr.io/koma124/image-postgres-wal-g:latest
 ```
 
-`main` への push で CI が成功すると、対象メジャーの番号を付けたタグ（例 `:19`）を公開します。`latest` はその実行で検証した最新メジャーを指します。
+`main` への push で両アーキテクチャの検証が通ると、PostgreSQL のメジャー番号タグ（例 `:19`）を GHCR に公開します。`latest` は、その実行で検証した最新メジャーと同じイメージを指します。各タグには `linux/amd64` と `linux/arm64` が含まれ、Docker が実行環境に合うイメージを選びます。
+
+`main` 向けの PR、手動実行、定期実行ではビルドと起動を検証します。GHCR への公開は `main` への push のときだけ行います。
 
 ## ドキュメント
 
