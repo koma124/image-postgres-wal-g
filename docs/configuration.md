@@ -7,22 +7,22 @@
 | 引数 | 既定値 | 説明 |
 | --- | --- | --- |
 | `POSTGRES_VERSION` | `latest` | ベースにする公式PostgreSQLイメージのタグ |
-| `WALG_VERSION` | `3.0.0` | ソースからビルドするWAL-Gのタグ |
+| `WALG_VERSION` | `3.0.9` | ソースからビルドするWAL-Gのタグ |
 
 例:
 
 ```sh
 docker build \
   --build-arg POSTGRES_VERSION=latest \
-  --build-arg WALG_VERSION=3.0.0 \
+  --build-arg WALG_VERSION=3.0.9 \
   -t postgres-wal-g:local .
 ```
 
-WAL-Gは指定タグのソースからビルドします。GPL-3.0-or-laterの対象となる任意のLZO対応は有効にせず、このイメージで使うLZ4などの機能をビルドします。
+WAL-G は Ubuntu 24.04 LTS のビルド段で、Go 1.27.4 を使って指定タグのソースからビルドします。実行段では PostgreSQL 公式イメージを使います。GPL-3.0-or-laterの対象となる任意のLZO対応は有効にせず、このイメージで使うLZ4などの機能をビルドします。
 
 `latest` は再ビルド時に別のPostgreSQLメジャーバージョンへ移る可能性があります。実運用では検証したタグを指定し、PostgreSQLとWAL-Gの組み合わせを記録してください。Dockerの[ビルドベストプラクティス](https://docs.docker.com/build/building/best-practices/)もベースイメージのバージョン固定を推奨しています。
 
-CIはPostgreSQL公式のサポート一覧から最新の3メジャーを選び、`postgres:<major>` でDockerfileチェックと新規クラスタの起動確認を行います。S3を使うバックアップ・復旧の結合テストや、他のPostgreSQL/WAL-G/CPUアーキテクチャの組み合わせは確認していません。
+CIはPostgreSQL公式のサポート一覧から最新の3メジャーを選び、`postgres:<major>` をベースに、`linux/amd64` と `linux/arm64` で Dockerfile チェック、新規クラスタの起動、`wal-g --version` の実行を確認します。S3 を使うバックアップ・復旧は CI の対象外です。
 
 ## コンテナ環境変数
 
