@@ -1,7 +1,7 @@
 ARG POSTGRES_VERSION=latest
 ARG WALG_VERSION=3.0.9
 
-FROM ubuntu:24.04 AS ubuntu-base
+FROM ubuntu:26.04 AS ubuntu-base
 RUN apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
